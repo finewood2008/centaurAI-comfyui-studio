@@ -1,0 +1,14 @@
+{
+  "name": "centaur-image-studio",
+  "version": "1.0.0",
+  "description": "半人马本地图片工作台 — ComfyUI + SDXL + OneTrainer",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "backend": "python3 backend/server.py"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^39.2.7"
+  }
+}

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>半人马本地图片工作台</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <span class="brand-icon">🐴</span>
+      <div class="brand-text">
+        <strong>半人马本地图片工作台</strong>
+        <small>ComfyUI SDXL · OneTrainer</small>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="gen">🎨 生图</button>
+      <button class="tab" data-tab="services">⚙ 服务</button>
+      <button class="tab" data-tab="gallery">🖼 图库</button>
+    </nav>
+    <div class="status-bar" id="status-bar">
+      <span class="svc-dot" id="dot-comfy"></span> ComfyUI
+      <span class="svc-dot" id="dot-ot" style="margin-left:12px"></span> OneTrainer
+    </div>
+  </header>
+
+  <main>
+    <!-- 生图 -->
+    <section id="tab-gen" class="tab-content">
+      <div class="gen-layout">
+        <div class="gen-left">
+          <div class="card">
+            <h3>正向提示词</h3>
+            <textarea id="g-prompt" rows="3">a cat sitting on a cloud, dreamlike, 8k, cinematic lighting</textarea>
+          </div>
+          <div class="card">
+            <h3>反向提示词</h3>
+            <textarea id="g-negative" rows="2">ugly, blurry, low quality, deformed</textarea>
+          </div>
+          <div class="card">
+            <h3>参数</h3>
+            <div class="param-row">
+              <label>步数 <span class="pv" id="v-steps">20</span></label>
+              <input type="range" id="g-steps" min="10" max="40" value="20">
+            </div>
+            <div class="param-row">
+              <label>CFG <span class="pv" id="v-cfg">7</span></label>
+              <input type="range" id="g-cfg" min="2" max="12" step="0.5" value="7">
+            </div>
+            <div class="param-row">
+              <label>尺寸</label>
+              <select id="g-size">
+                <option value="1024x1024">1024×1024</option>
+                <option value="896x1152">896×1152 (竖屏)</option>
+                <option value="896x640">896×640 (横屏)</option>
+              </select>
+            </div>
+          </div>
+          <div class="gen-actions">
+            <button id="btn-gen" class="btn primary">🎨 生成图片</button>
+            <button id="btn-stop" class="btn danger hidden">⏹ 停止</button>
+          </div>
+          <div id="gen-msg"></div>
+          <div class="progress hidden" id="gen-progress"><div class="progress-bar" id="gen-bar"></div></div>
+        </div>
+        <div class="gen-right">
+          <div id="gen-empty" class="empty-state">
+            <div class="empty-icon">🎨</div>
+            <p>输入提示词，点击生成</p>
+            <p class="empty-sub">SDXL Base · 点击生成的图片可放大查看</p>
+          </div>
+          <div id="gen-result" class="hidden">
+            <img id="gen-img" src="">
+            <div id="gen-info"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 服务管理 -->
+    <section id="tab-services" class="tab-content hidden">
+      <div class="card">
+        <h2>服务管理</h2>
+        <div class="svc-row">
+          <div>
+            <div class="svc-name">ComfyUI</div>
+            <div class="svc-desc">Stable Diffusion 图像生成引擎 · 8188 端口</div>
+          </div>
+          <div class="svc-actions">
+            <span id="svc-comfy-status">检测中…</span>
+            <button class="btn primary sm" onclick="svcAction('comfyui','start')">启动</button>
+            <button class="btn danger sm" onclick="svcAction('comfyui','stop')">停止</button>
+          </div>
+        </div>
+        <div class="svc-row">
+          <div>
+            <div class="svc-name">OneTrainer</div>
+            <div class="svc-desc">LoRA / Fine-tune 模型训练工具</div>
+          </div>
+          <div class="svc-actions">
+            <span id="svc-ot-status">检测中…</span>
+            <button class="btn primary sm" onclick="svcAction('onetrainer','launch')">启动</button>
+            <button class="btn danger sm" onclick="svcAction('onetrainer','stop')">停止</button>
+          </div>
+        </div>
+        <div class="svc-row">
+          <div>
+            <div class="svc-name">ComfyUI 节点编辑器</div>
+            <div class="svc-desc">打开原始的 ComfyUI Web 界面 (8188)</div>
+          </div>
+          <div class="svc-actions">
+            <button class="btn outline sm" id="btn-open-comfy">打开</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 图库 -->
+    <section id="tab-gallery" class="tab-content hidden">
+      <div class="card">
+        <div class="gallery-toolbar">
+          <h2>生成历史</h2>
+          <div class="gallery-actions">
+            <label class="gallery-check-all"><input type="checkbox" id="gallery-check-all" onchange="toggleAllImages(this.checked)"> 全选</label>
+            <button class="btn danger sm" id="btn-delete-selected" onclick="deleteSelected()" disabled>🗑 删除选中</button>
+          </div>
+        </div>
+        <div class="gallery" id="gallery-grid">
+          <p class="loading">加载中…</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>半人马本地图片工作台 v1.0</span>
+    <span>后端 :8619 · ComfyUI :8188</span>
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
