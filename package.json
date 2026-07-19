@@ -1,7 +1,8 @@
 {
   "name": "centaur-image-studio",
+  "productName": "本地图像实验室",
   "version": "1.0.0",
-  "description": "半人马本地图片工作台 — ComfyUI + SDXL + OneTrainer",
+  "description": "本地图像实验室 — ComfyUI + SDXL + OneTrainer",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

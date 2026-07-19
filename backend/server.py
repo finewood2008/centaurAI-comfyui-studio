@@ -1,4 +1,4 @@
-"""半人马本地图片工作台 — 后端服务"""
+"""本地图像实验室 — 后端服务"""
 import http.server, json, os, sys, time, urllib.request, subprocess, socketserver
 
 PORT = 8619
@@ -7,6 +7,8 @@ COMFY_PATH = os.path.expanduser("~/项目/ComfyUI")
 ONETRAINER_PATH = os.path.expanduser("~/项目/OneTrainer")
 OUTPUT_DIR = os.path.join(COMFY_PATH, "output")
 WORKDIR = os.path.dirname(os.path.abspath(__file__))
+STATE_DIR = os.path.join(os.path.expanduser("~"), ".local", "state", "centaur-image-studio")
+COMFY_LOG = os.path.join(STATE_DIR, "comfyui.log")
 
 comfy_proc = None
 onetrainer_proc = None
@@ -38,6 +40,26 @@ def check_comfy():
         with urllib.request.urlopen(f"{COMFY_URL}/system_stats", timeout=3):
             return True
     except: return False
+
+def comfy_log_tail():
+    try:
+        with open(COMFY_LOG, "r", encoding="utf-8", errors="replace") as f:
+            return "".join(f.readlines()[-20:]).strip()[-4000:]
+    except OSError:
+        return ""
+
+def comfy_status():
+    if check_comfy():
+        return {"comfyui": True, "comfyui_state": "running", "comfyui_error": ""}
+    if comfy_proc and comfy_proc.poll() is None:
+        return {"comfyui": False, "comfyui_state": "starting", "comfyui_error": ""}
+    if comfy_proc:
+        detail = comfy_log_tail()
+        error = f"ComfyUI 已退出（代码 {comfy_proc.returncode}）"
+        if detail:
+            error += f"\n{detail}"
+        return {"comfyui": False, "comfyui_state": "failed", "comfyui_error": error}
+    return {"comfyui": False, "comfyui_state": "stopped", "comfyui_error": ""}
 
 def check_ot():
     global onetrainer_proc
@@ -79,7 +101,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         p = self.path
         if p == "/api/status":
-            self._json({"comfyui": check_comfy(), "onetrainer": check_ot()})
+            status = comfy_status()
+            status["onetrainer"] = check_ot()
+            self._json(status)
         elif p.startswith("/api/status/"):
             # poll generation progress
             pid = p.split("/")[-1]
@@ -133,10 +157,26 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         elif p == "/api/comfyui/start":
             global comfy_proc
             if check_comfy(): return self._json({"ok": True, "msg": "already running"})
+            if comfy_proc and comfy_proc.poll() is None:
+                return self._json({"ok": True, "msg": "starting", "pid": comfy_proc.pid})
             try:
-                comfy_proc = subprocess.Popen(
-                    [os.path.join(COMFY_PATH, ".venv/bin/python"), "main.py"],
-                    cwd=COMFY_PATH, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                python = os.path.join(COMFY_PATH, ".venv/bin/python")
+                main_py = os.path.join(COMFY_PATH, "main.py")
+                if not os.path.isfile(python):
+                    raise FileNotFoundError(f"ComfyUI Python 不存在: {python}")
+                if not os.path.isfile(main_py):
+                    raise FileNotFoundError(f"ComfyUI 启动文件不存在: {main_py}")
+                os.makedirs(STATE_DIR, exist_ok=True)
+                with open(COMFY_LOG, "a", encoding="utf-8") as log:
+                    log.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} 启动 ComfyUI ---\n")
+                    log.flush()
+                    comfy_proc = subprocess.Popen(
+                        [python, "-u", "main.py"], cwd=COMFY_PATH,
+                        stdout=log, stderr=subprocess.STDOUT)
+                time.sleep(0.25)
+                if comfy_proc.poll() is not None:
+                    detail = comfy_log_tail()
+                    return self._json({"error": detail or f"ComfyUI 已退出（代码 {comfy_proc.returncode}）"})
                 self._json({"ok": True, "pid": comfy_proc.pid})
             except Exception as e:
                 self._json({"error": str(e)})
@@ -146,9 +186,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 comfy_proc.terminate(); killed = True
             # also kill externally-launched processes
             try:
-                r = subprocess.run(["pkill", "-f", "ComfyUI/main.py"], capture_output=True, timeout=5)
+                pattern = f"{COMFY_PATH}/.venv/bin/python main.py"
+                r = subprocess.run(["pkill", "-f", pattern], capture_output=True, timeout=5)
                 if r.returncode == 0: killed = True
             except: pass
+            comfy_proc = None
             self._json({"ok": True, "killed": killed})
         elif p == "/api/gallery/delete":
             # 单个删除: {"filename": "xxx.png"} 或批量: {"filenames": ["a.png","b.png"]}
@@ -191,7 +233,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 def main():
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(("127.0.0.1", PORT), Handler) as httpd:
-        print(f"Centaur Image Studio → http://127.0.0.1:{PORT}")
+        print(f"本地图像实验室 → http://127.0.0.1:{PORT}")
         httpd.serve_forever()
 
 if __name__ == "__main__":
