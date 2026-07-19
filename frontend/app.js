@@ -1,5 +1,6 @@
-// 半人马本地图片工作台 — 前端逻辑
+// 本地图像实验室 — 前端逻辑
 const API = 'http://127.0.0.1:8619';
+const COMFY_START_TIMEOUT = 60000;
 let genTimer = null, pollTimer = null;
 
 const $ = (id) => document.getElementById(id);
@@ -24,9 +25,16 @@ async function refreshStatus() {
     setDot('dot-comfy', d.comfyui);
     setDot('dot-ot', d.onetrainer);
     const cs = $('svc-comfy-status'), os = $('svc-ot-status');
-    if (cs) cs.textContent = d.comfyui ? '运行中' : '已停止';
+    if (cs) {
+      const state = d.comfyui_state || (d.comfyui ? 'running' : 'stopped');
+      cs.textContent = state === 'running' ? '运行中' :
+        state === 'starting' ? '启动中…' : state === 'failed' ? '启动失败' : '已停止';
+      cs.title = d.comfyui_error || '';
+    }
     if (os) os.textContent = d.onetrainer ? '运行中' : '已停止';
+    return d;
   } catch (e) {}
+  return null;
 }
 function setDot(id, on) { const el = $(id); if (el) el.className = 'svc-dot' + (on ? ' on' : ''); }
 function refreshSvc() { refreshStatus(); }
@@ -99,10 +107,46 @@ $('btn-stop').addEventListener('click', () => {
 function resetGen() { $('btn-gen').disabled = false; $('btn-stop').classList.add('hidden'); }
 
 // ── Service controls ──
-document.getElementById('btn-open-comfy').addEventListener('click', () => {
-  if (window.electronAPI && window.electronAPI.openComfyUI) {
-    window.electronAPI.openComfyUI();
+const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+async function waitForComfyUI() {
+  const deadline = Date.now() + COMFY_START_TIMEOUT;
+  while (Date.now() < deadline) {
+    const status = await refreshStatus();
+    if (status && status.comfyui) return;
+    if (status && status.comfyui_state === 'failed') {
+      throw new Error(status.comfyui_error || 'ComfyUI 启动失败');
+    }
+    await delay(1000);
   }
+  throw new Error('ComfyUI 启动超时，请查看启动日志');
+}
+
+async function startComfyUI(openWhenReady = false) {
+  const statusEl = $('svc-comfy-status');
+  if (statusEl) statusEl.textContent = '启动中…';
+  try {
+    const r = await fetch(`${API}/api/comfyui/start`, { method: 'POST' });
+    const result = await r.json();
+    if (!r.ok || result.error) throw new Error(result.error || `HTTP ${r.status}`);
+    await waitForComfyUI();
+    if (openWhenReady && window.electronAPI && window.electronAPI.openComfyUI) {
+      window.electronAPI.openComfyUI();
+    }
+    return true;
+  } catch (e) {
+    setDot('dot-comfy', false);
+    if (statusEl) {
+      statusEl.textContent = '启动失败';
+      statusEl.title = e.message;
+    }
+    console.error('ComfyUI start failed:', e);
+    return false;
+  }
+}
+
+document.getElementById('btn-open-comfy').addEventListener('click', async () => {
+  await startComfyUI(true);
 });
 
 async function svcAction(svc, action) {
@@ -115,8 +159,15 @@ async function svcAction(svc, action) {
     setTimeout(refreshStatus, 2000);
     return;
   }
-  await fetch(`${API}/api/${svc}/${action}`, { method: 'POST' });
-  setTimeout(refreshStatus, 2000);
+  if (svc === 'comfyui' && action === 'start') {
+    await startComfyUI();
+    return;
+  }
+  try {
+    await fetch(`${API}/api/${svc}/${action}`, { method: 'POST' });
+  } finally {
+    setTimeout(refreshStatus, 500);
+  }
 }
 
 // ── Gallery ──

@@ -2,7 +2,15 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const { spawn } = require('child_process');
 
+const APP_NAME = '本地图像实验室';
+const APP_ICON = path.join(__dirname, 'assets', 'logo-512.png');
+const APP_USER_DATA = path.join(app.getPath('appData'), 'centaur-image-studio');
+
+app.setPath('userData', APP_USER_DATA);
+app.setName(APP_NAME);
+
 let mainWindow;
+let comfyWindow = null;
 let backendProcess = null;
 
 function startBackend() {
@@ -30,7 +38,8 @@ function createWindow() {
     height: 750,
     minWidth: 800,
     minHeight: 550,
-    title: '半人马本地图片工作台',
+    title: APP_NAME,
+    icon: APP_ICON,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -45,18 +54,26 @@ function createWindow() {
 
 // IPC: open ComfyUI in a child window
 ipcMain.on('open-comfyui', () => {
-  const comfyWin = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    title: 'ComfyUI',
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      webSecurity: false,
-    },
+  if (!comfyWindow || comfyWindow.isDestroyed()) {
+    comfyWindow = new BrowserWindow({
+      width: 1200,
+      height: 800,
+      title: 'ComfyUI',
+      icon: APP_ICON,
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        webSecurity: false,
+      },
+    });
+    comfyWindow.setMenuBarVisibility(false);
+    comfyWindow.on('closed', () => { comfyWindow = null; });
+  }
+  comfyWindow.loadURL('http://127.0.0.1:8188').catch((error) => {
+    console.error(`[comfyui] failed to open: ${error.message}`);
   });
-  comfyWin.loadURL('http://127.0.0.1:8188');
-  comfyWin.setMenuBarVisibility(false);
+  comfyWindow.show();
+  comfyWindow.focus();
 });
 
 // IPC: launch OneTrainer as a desktop GUI process

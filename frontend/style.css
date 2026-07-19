@@ -1,4 +1,4 @@
-/* 半人马本地图片工作台 — 暖色主题 */
+/* 本地图像实验室 — 暖色主题 */
 :root {
   --bg: #f7f2ea; --surface: #fffdf9; --surface2: #fbf6ee;
   --border: #ece2d3; --border-s: #e0d3bf;
@@ -19,7 +19,7 @@ button{font-family:inherit;cursor:pointer}
 /* Header */
 header{display:flex;align-items:center;gap:20px;padding:0 20px;height:56px;background:var(--surface);border-bottom:1px solid var(--border)}
 .brand{display:flex;align-items:center;gap:10px}
-.brand-icon{font-size:24px}
+.brand-icon{width:28px;height:28px;object-fit:contain;flex-shrink:0}
 .brand-text{display:flex;flex-direction:column;line-height:1.15}
 .brand-text strong{font-size:14px}
 .brand-text small{font-size:10px;color:var(--text-m)}

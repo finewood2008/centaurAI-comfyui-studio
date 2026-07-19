@@ -1,11 +1,8 @@
 #!/bin/bash
-cd /home/user/项目/centaur-image-studio
+cd /home/user/项目/centaur-image-studio || exit 1
 
-# 如果后端没在跑，先启动
-if ! ss -tlnp 2>/dev/null | grep -q ':8619 '; then
-    python3 backend/server.py &
-    sleep 1
-fi
+state_dir="${XDG_STATE_HOME:-/home/user/.local/state}/centaur-image-studio"
+mkdir -p "$state_dir"
 
 # 启动 Electron
-npx electron . --no-sandbox 2>/dev/null
+exec npx electron . --no-sandbox >>"$state_dir/workbench.log" 2>&1
